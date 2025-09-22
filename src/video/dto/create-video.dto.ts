@@ -12,7 +12,7 @@ export class SceneDto {
   asset_type: string;
   image_filename: string;
   spoken_text: string;
-  transition?: string; // new field
+  transition?: string; 
   words: WordTiming[];
 }
 

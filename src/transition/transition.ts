@@ -1,255 +1,403 @@
-// src/video/transitions.ts
+ import { CanvasRenderingContext2D, Image } from 'canvas';
 
-/**
- * Custom transitions library (30 effects)
- * Each transition returns an FFmpeg filter string.
- */
+const width = 1280;
+const height = 720;
+
+export const transitions = {
+  // 1️ Fade transition
+    fade: (ctx: CanvasRenderingContext2D, imgA: Image, imgB: Image, progress: number) => {
+    ctx.globalAlpha = 1 - progress;
+    ctx.drawImage(imgA, 0, 0, width, height);
+    ctx.globalAlpha = progress;
+    ctx.drawImage(imgB, 0, 0, width, height);
+    ctx.globalAlpha = 1;
+  },
+
+// 2 blueReveal transition
+   blurReveal: (ctx: CanvasRenderingContext2D, imgA: Image, imgB: Image, progress: number) => {
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(imgA, 0, 0, width, height);
+
+  const scale = 1.2 - 0.2 * progress; // start zoomed in (blurry feel), shrink to normal
+
+  const xOffset = (width - width * scale) / 2;
+  const yOffset = (height - height * scale) / 2;
+
+  ctx.save();
+  ctx.globalAlpha = progress;
+  ctx.drawImage(imgB, xOffset, yOffset, width * scale, height * scale);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+},
+
+// 3. Slide Left
+     slideLeft: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+    const offset = width * progress;
+    ctx.drawImage(img1, -offset, 0, width, height);
+    ctx.drawImage(img2, width - offset, 0, width, height);
+  },
 
 
-// export const transitions = {
-//   // 🔹 Zoom & Pan
-//   zoomIn: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,zoompan=z='min(zoom+0.0015,1.5)':d=25*${d}[v${o}]`,
+     // 4. Slide Right  
+      slideRight: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const offset = width * progress;
+        ctx.drawImage(img1, offset, 0, width, height);
+        ctx.drawImage(img2, offset - width, 0, width, height);
+      },
+
+      // 5. Slide Up
+      slideUp: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const offset = height * progress;
+        ctx.drawImage(img1, 0, -offset, width, height);
+        ctx.drawImage(img2, 0, height - offset, width, height);
+      },
+
+      // 6. Slide Down
+      slideDown: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const offset = height * progress;
+        ctx.drawImage(img1, 0, offset, width, height);
+        ctx.drawImage(img2, 0, offset - height, width, height);
+      },
+
+      // 7. Zoom In
+      zoomIn: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const scale = 1 + progress;
+        const offsetX = (width * (scale - 1)) / 2;
+        const offsetY = (height * (scale - 1)) / 2;
+        
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+        ctx.drawImage(img1, -offsetX, -offsetY, width * scale, height * scale);
+        ctx.restore();
+        
+        ctx.globalAlpha = progress;
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.globalAlpha = 1;
+      },
+
+      // 8. Zoom Out
+      zoomOut: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const scale = 1 - progress * 0.5;
+        const offsetX = (width * (1 - scale)) / 2;
+        const offsetY = (height * (1 - scale)) / 2;
+        
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.globalAlpha = 1 - progress;
+        ctx.drawImage(img1, offsetX, offsetY, width * scale, height * scale);
+        ctx.globalAlpha = 1;
+      },
+
+      // 9. Rotation
+      rotate: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const angle = progress * Math.PI * 2;
+        
+        ctx.drawImage(img2, 0, 0, width, height);
+        
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+        ctx.translate(width / 2, height / 2);
+        ctx.rotate(angle);
+        ctx.drawImage(img1, -width / 2, -height / 2, width, height);
+        ctx.restore();
+      },
+
+      // 10. Circle Wipe
+      circleWipe: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const maxRadius = Math.sqrt(width * width + height * height) / 2;
+        const radius = progress * maxRadius;
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(width / 2, height / 2, radius, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.restore();
+      },
+
+      // 11. Diamond Wipe
+      diamondWipe: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const size = progress * Math.max(width, height);
+        const centerX = width / 2;
+        const centerY = height / 2;
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY - size);
+        ctx.lineTo(centerX + size, centerY);
+        ctx.lineTo(centerX, centerY + size);
+        ctx.lineTo(centerX - size, centerY);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.restore();
+      },
+
+      // 12. Pixelate
+      pixelate: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const pixelSize = Math.floor(20 * (1 - progress) + 1);
+        
+        ctx.drawImage(img2, 0, 0, width, height);
+        
+        if (pixelSize > 1) {
+          ctx.globalAlpha = 1 - progress;
+          for (let x = 0; x < width; x += pixelSize) {
+            for (let y = 0; y < height; y += pixelSize) {
+              ctx.drawImage(img1, x, y, pixelSize, pixelSize, x, y, pixelSize, pixelSize);
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+      },
+
+      // 13. Mosaic
+      mosaic: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const tileSize = 40;
+        const cols = Math.ceil(width / tileSize);
+        const rows = Math.ceil(height / tileSize);
+        const totalTiles = cols * rows;
+        const revealedTiles = Math.floor(progress * totalTiles);
+        
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        for (let i = 0; i < revealedTiles; i++) {
+          const row = Math.floor(i / cols);
+          const col = i % cols;
+          const x = col * tileSize;
+          const y = row * tileSize;
+          
+          ctx.drawImage(img2, x, y, tileSize, tileSize, x, y, tileSize, tileSize);
+        }
+      },
+
+      // 14. Wave
+      wave: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const waveHeight = 50;
+        const frequency = 0.01;
+        
+        for (let x = 0; x < width; x++) {
+          const waveY = Math.sin(x * frequency + progress * Math.PI * 2) * waveHeight;
+          const clipHeight = height * progress + waveY;
+          
+          if (clipHeight > 0) {
+            ctx.drawImage(img2, x, 0, 1, Math.min(clipHeight, height), x, 0, 1, Math.min(clipHeight, height));
+          }
+        }
+      },
+
+      // 15. Star Burst
+      starBurst: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const maxRadius = Math.sqrt(centerX * centerX + centerY * centerY);
+        const spikes = 8;
+        
+        ctx.save();
+        ctx.beginPath();
+        
+        for (let i = 0; i < spikes * 2; i++) {
+          const angle = (i * Math.PI) / spikes;
+          const radius = (i % 2 === 0) ? progress * maxRadius : progress * maxRadius * 0.5;
+          const x = centerX + Math.cos(angle) * radius;
+          const y = centerY + Math.sin(angle) * radius;
+          
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.restore();
+      },
+
+
+      // 16. Ken Burns Effect (Slow Zoom + Pan)
+      kenBurns: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        // Img1 zooms and pans out
+        const scale1 = 1 + progress * 0.3;
+        const panX1 = progress * 50;
+        const panY1 = progress * 30;
+        
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+        ctx.translate(-panX1, -panY1);
+        ctx.drawImage(img1, 0, 0, width * scale1, height * scale1);
+        ctx.restore();
+        
+        // Img2 zooms in from small
+        const scale2 = 0.8 + progress * 0.2;
+        const offsetX2 = (width * (1 - scale2)) / 2;
+        const offsetY2 = (height * (1 - scale2)) / 2;
+        
+        ctx.globalAlpha = progress;
+        ctx.drawImage(img2, offsetX2, offsetY2, width * scale2, height * scale2);
+        ctx.globalAlpha = 1;
+      },
+
+
+
+
+
+      // 18. Diamond Split
+      diamondSplit: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const size = progress * Math.max(width, height) * 0.8;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY - size);
+        ctx.lineTo(centerX + size, centerY);
+        ctx.lineTo(centerX, centerY + size);
+        ctx.lineTo(centerX - size, centerY);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.restore();
+      },
+
+
+      // 19. Glitch Transition
+      glitch: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+      
+        const strips = 20;
+        const stripHeight = height / strips;
+        
+        for (let i = 0; i < strips; i++) {
+          if (Math.random() < progress) {
+            const y = i * stripHeight;
+            const offset = (Math.random() - 0.5) * 50 * progress;
+            ctx.drawImage(img2, offset, y, width, stripHeight, 0, y, width, stripHeight);
+          }
+        }
+      },
+
+      // 20. RGB Split
+      rgbSplit: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        const offset = progress * 10;
+        
+    
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = 'red';
+        ctx.globalAlpha = 1 - progress;
+        ctx.drawImage(img1, -offset, 0, width, height);
+        
+        // Green channel
+        ctx.fillStyle = 'lime';
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        // Blue channel
+        ctx.fillStyle = 'blue';
+        ctx.drawImage(img1, offset, 0, width, height);
+        
+        // Reset and draw img2
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = progress;
+        ctx.drawImage(img2, 0, 0, width, height);
+        ctx.globalAlpha = 1;
+      },
+
+      // 21. Venetian Blinds
+      venetianBlinds: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const blinds = 15;
+        const blindHeight = height / blinds;
+        
+        for (let i = 0; i < blinds; i++) {
+          const y = i * blindHeight;
+          const blindProgress = Math.max(0, Math.min(1, (progress * 1.5) - (i * 0.1)));
+          const revealHeight = blindHeight * blindProgress;
+          
+          if (revealHeight > 0) {
+            ctx.drawImage(img2, 0, y, width, revealHeight, 0, y, width, revealHeight);
+          }
+        }
+      },
+
+      // 22. Checkerboard
+      checkerboard: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const tileSize = 40;
+        const cols = Math.ceil(width / tileSize);
+        const rows = Math.ceil(height / tileSize);
+        
+        for (let row = 0; row < rows; row++) {
+          for (let col = 0; col < cols; col++) {
+            const x = col * tileSize;
+            const y = row * tileSize;
+            const delay = ((row + col) % 2) * 0.5;
+            const tileProgress = Math.max(0, Math.min(1, progress - delay));
+            
+            if (tileProgress > 0) {
+              ctx.globalAlpha = tileProgress;
+              ctx.drawImage(img2, x, y, tileSize, tileSize, x, y, tileSize, tileSize);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+      },
+
+      // 23. Wave Wipe
+      waveWipe: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const waveHeight = 60;
+        const frequency = 0.02;
+        
+        for (let x = 0; x < width; x++) {
+          const waveY = Math.sin(x * frequency) * waveHeight;
+          const cutoffY = height * progress + waveY;
+          
+          if (cutoffY > 0) {
+            const h = Math.min(cutoffY, height);
+            ctx.drawImage(img2, x, 0, 1, h, x, 0, 1, h);
+          }
+        }
+      },
+
   
-//   zoomOut: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,zoompan=z='max(zoom-0.0015,1)':d=25*${d}[v${o}]`,
-  
-//   panLeft: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1920:1080,crop=1280:720:n='x=iw*t/${d}':y=0[v${o}]`,
-  
-//   panRight: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1920:1080,crop=1280:720:n='x=iw-(iw*t/${d})-1280':y=0[v${o}]`,
-  
-//   panUp: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:1920,crop=1280:720:n='x=0':y='ih*t/${d}'[v${o}]`,
-  
-//   panDown: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:1920,crop=1280:720:n='x=0':y='ih-(ih*t/${d})-720'[v${o}]`,
 
-//   // 🔹 Blur & Background
-//   blurOverlay: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,boxblur=20:1[bg${o}];
-//     [${i}:v]scale=640:-1[fg${o}];
-//     [bg${o}][fg${o}]overlay=(W-w)/2:(H-h)/2:enable='between(t,0,${d})'[v${o}]`,
-  
-//   whiteBgZoom: (i: number, d: number, o: number) => `
-//     color=white:s=1280x720:d=${d}[bg${o}];
-//     [${i}:v]scale=640:-1,zoompan=z='min(zoom+0.002,1.3)':d=25*${d}[fg${o}];
-//     [bg${o}][fg${o}]overlay=(W-w)/2:(H-h)/2[v${o}]`,
-  
-//   blackBgFade: (i: number, d: number, o: number) => `
-//     color=black:s=1280x720:d=${d}[bg${o}];
-//     [${i}:v]fade=t=in:st=0:d=1,fade=t=out:st=${d-1}:d=1[fg${o}];
-//     [bg${o}][fg${o}]overlay=(W-w)/2:(H-h)/2[v${o}]`,
-  
-//   gradientBg: (i: number, d: number, o: number) => `
-//     color=gradient:s=1280x720:c0=blue:c1=purple[bg${o}];
-//     [${i}:v]scale=640:-1[fg${o}];
-//     [bg${o}][fg${o}]overlay=(W-w)/2:(H-h)/2[v${o}]`,
-  
-//   colorPulse: (i: number, d: number, o: number) => `
-//     color=red@0.5:s=1280x720:d=${d}[bg${o}];
-//     [${i}:v]scale=640:-1[fg${o}];
-//     [bg${o}][fg${o}]overlay=(W-w)/2:(H-h)/2:shortest=1,eq=contrast=1.2:brightness='sin(2*PI*t/${d})'[v${o}]`,
-  
-//   splitBlur: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,boxblur=20:1[blur${o}];
-//     [${i}:v]scale=1280:720[orig${o}];
-//     [blur${o}][orig${o}]blend=all_expr='if(lte(X,W/2),A,B)'[v${o}]`,
-
-//   // 🔹 Fade & Dissolve
-//   crossFade: (i: number, d: number, o: number) => `
-//     [${i}:v]format=pix_fmts=yuva420p,fade=t=in:st=0:d=1:alpha=1,
-//     fade=t=out:st=${d-1}:d=1:alpha=1[v${o}]`,
-  
-//   fadeInZoom: (i: number, d: number, o: number) => `
-//     [${i}:v]zoompan=z='min(zoom+0.002,1.2)':d=25*${d},fade=t=in:st=0:d=1[v${o}]`,
-  
-//   fadeOutSlide: (i: number, d: number, o: number) => `
-//     [${i}:v]fade=t=out:st=${d-1}:d=1,translate=x='-t*100':y=0[v${o}]`,
-  
-//   flashWhite: (i: number, d: number, o: number) => `
-//     [${i}:v]split[base${o}][tmp${o}];
-//     [tmp${o}]colorchannelmixer=.3:.4:.3:0:.3:.4:.3:0:.3:.4:.3:0:0:0:0:1,fade=t=in:st=0:d=0.5:alpha=1[flash${o}];
-//     [base${o}][flash${o}]overlay[v${o}]`,
-  
-//   glitchFade: (i: number, d: number, o: number) => `
-//     [${i}:v]split=2[a${o}][b${o}];
-//     [a${o}]hue=s=0,fade=t=out:st=${d-1}:d=1[c${o}];
-//     [b${o}]transpose=1,fade=t=in:st=0:d=1[d${o}];
-//     [c${o}][d${o}]blend=all_expr='if(mod(X,10)<5,A,B)'[v${o}]`,
-
-//   // 🔹 Shape & Mask
-//   circleReveal: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,format=yuva420p,
-//     geq=lum='if(lte(hypot(X-(W/2),Y-(H/2)),(t/${d})*max(W,H)/2),255,0)':a=255[v${o}]`,
-  
-//   rectangleWipe: (i: number, d: number, o: number) => `
-//     [${i}:v]crop=w='(iw*t/${d})':h=ih:x=0:y=0[v${o}]`,
-  
-//   diagonalWipe: (i: number, d: number, o: number) => `
-//     [${i}:v]crop=w=iw:h='(ih*t/${d})':x=0:y=0[v${o}]`,
-  
-//   radialBlur: (i: number, d: number, o: number) => `
-//     [${i}:v]zoompan=z='min(1.5,max(1,((${d}-t)/${d})))':d=25*${d}[v${o}]`,
-  
-//   curtainOpen: (i: number, d: number, o: number) => `
-//     [${i}:v]split[left${o}][right${o}];
-//     [left${o}]crop=iw/2:ih:0:0,translate=x='-t*100'[L${o}];
-//     [right${o}]crop=iw/2:ih:iw/2:0,translate=x='t*100'[R${o}];
-//     [L${o}][R${o}]hstack[v${o}]`,
-
-//   // 🔹 Motion & 3D
-//   tiltLeft: (i: number, d: number, o: number) => `
-//     [${i}:v]rotate='-0.02*t':c=black,zoompan=z='min(zoom+0.002,1.2)':d=25*${d}[v${o}]`,
-  
-//   tiltRight: (i: number, d: number, o: number) => `
-//     [${i}:v]rotate='0.02*t':c=black,zoompan=z='min(zoom+0.002,1.2)':d=25*${d}[v${o}]`,
-  
-//   flipHorizontal: (i: number, d: number, o: number) => `
-//     [${i}:v]hflip[v${o}]`,
-  
-//   flipVertical: (i: number, d: number, o: number) => `
-//     [${i}:v]vflip[v${o}]`,
-  
-//   swingIn: (i: number, d: number, o: number) => `
-//     [${i}:v]rotate='0.05*sin(2*PI*t/2)':c=black[v${o}]`,
-  
-//   bounceZoom: (i: number, d: number, o: number) => `
-//     [${i}:v]scale=1280:720,zoompan=z='1+0.1*sin(2*PI*t/0.5)':d=25*${d}[v${o}]`,
-
-//   // 🔹 Creative
-//   filmBurn: (i: number, d: number, o: number) => `
-//     [${i}:v]format=yuva420p[base${o}];
-//     color=orange@0.5:s=1280x720:d=${d},fade=t=in:st=0:d=0.5:alpha=1[burn${o}];
-//     [base${o}][burn${o}]overlay[v${o}]`,
-  
-//   lightSweep: (i: number, d: number, o: number) => `
-//     [${i}:v]split[bg${o}][fg${o}];
-//     [fg${o}]lutrgb=r='clip(val+100)':g='clip(val+100)':b='clip(val+100)',fade=t=in:st=0:d=0.5[light${o}];
-//     [bg${o}][light${o}]blend=all_expr='if(between(X,mod(t*200,W),mod(t*200+200,W)),B,A)'[v${o}]`,
-// };
-
-
-// src/video/transitions/transitions.ts
+      // 24. Kaleidoscope
+      kaleidoscope: (ctx: CanvasRenderingContext2D, img1: any, img2: any, progress: number) => {
+        ctx.drawImage(img1, 0, 0, width, height);
+        
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const segments = 8;
+        
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        
+        for (let i = 0; i < segments; i++) {
+          const angle = (i * Math.PI * 2) / segments;
+          const radius = progress * Math.min(centerX, centerY);
+          
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, radius, -Math.PI/segments, Math.PI/segments);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(img2, -centerX, -centerY, width, height);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
 
 
 
-// export const customTransitions: Record<string, string> = {
-//   fade: "fade",
-//   slideleft: "slideleft",
-//   slideright: "slideright",
-//   slideup: "slideup",
-//   slidedown: "slidedown",
-
-//   // 1. Blur background + foreground overlay (safe)
-//   blurOverlay: "[0:v]scale=1280:720,boxblur=luma_radius=20:luma_power=1[bg];[1:v]scale=640:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2",
-
-//   // 2. Zoom In (static safe)
-//   zoomIn: "zoompan=z='min(zoom+0.002,1.5)':d=125",
-
-//   // 3. Zoom Out
-//   zoomOut: "zoompan=z='if(eq(on,1),1.5,max(1,zoom-0.002))':d=125",
-
-//   // 4. Ken Burns (slow pan left)
-//   kenburnsLeft: "zoompan=z=1.2:x='iw*0.1':d=125",
-
-//   // 5. Ken Burns (slow pan right)
-//   kenburnsRight: "zoompan=z=1.2:x='iw*0.5':d=125",
-
-//   // 6. White background with image center
-//   whiteBg: "color=c=white:s=1280x720:d=3[bg];[1:v]scale=640:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2",
-// blackBg: "color=c=black:s=1280x720:d=3[bg];[1:v]scale=640:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2",
-
-
-//   // 8. Rotate in (safe)
-//   rotateIn: "rotate=PI/12:ow=rotw(iw):oh=roth(ih)",
-
-//   // 9. Rotate out
-//   rotateOut: "rotate=-PI/12:ow=rotw(iw):oh=roth(ih)",
-
-//   // 10. Bounce scale (static safe)
-//   bounce: "scale=iw*1.05:ih*1.05",
-
-//   // 11. Shake effect (static safe)
-//   shake: "translate=x='5':y='5'",
-
-//   // 12. Flip horizontal
-//   flipH: "hflip",
-
-//   // 13. Flip vertical
-//   flipV: "vflip",
-
-//   // 14. Circle reveal
-//   circleReveal: "geq='if(lte(sqrt((X-W/2)^2+(Y-H/2)^2),T*200),255,0)'",
-
-//   // 15. Blur In (static boxblur safe)
-//   blurIn: "boxblur=luma_radius=10:luma_power=1",
-
-//   // 16. Blur Out (static boxblur safe)
-//   blurOut: "boxblur=luma_radius=10:luma_power=1",
-
-//   // 17. Sepia tone
-//   sepia: "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131",
-
-//   // 18. Grayscale
-//   grayscale: "hue=s=0",
-
-//   // 19. Glow effect
-//   glow: "eq=brightness=0.06:saturation=1.5",
-
-//   // 20. Vintage look
-//   vintage: "curves=vintage",
-
-//   // 21. Invert colors
-//   invert: "negate",
-
-//   // 22. Posterize
-//   posterize: "lutyuv=y='floor(val/32)*32':u='floor(val/32)*32':v='floor(val/32)*32'",
-
-//   // 23. Edge detect
-//   edges: "edgedetect=low=0.1:high=0.4",
-
-//   // 24. Cartoonize
-//   cartoon: "edgedetect,negate,hue=s=0",
-
-//   // 25. Mosaic
-//   mosaic: "scale=160:90,scale=1280:720:flags=neighbor",
-
-//   // 26. Pixelate
-//   pixelate: "scale=64:36,scale=1280:720:flags=neighbor",
-
-//   // 27. Color boost
-//   boost: "eq=saturation=2:contrast=1.2",
-
-//   // 28. Light flash
-//   flash: "eq=brightness=0.5",
-
-//   // 29. Slide diagonal
-//   slideDiag: "translate=x=50:y=50",
-
-//   // 30. Overlay text fade-in (static safe)
-//   textFade: "drawtext=text='Next Scene':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2:alpha=1"
-// };
-
-export const customTransitions: Record<string, string> = {
-  "fade": "fade",
-  "wipeleft": "wipeleft",
-  "wiperight": "wiperight",
-  "wipeup": "wipeup",
-  "wipedown": "wipedown",
-  "slideleft": "slideleft",
-  "slideright": "slideright",
-  "slideup": "slideup",
-  "slidedown": "slidedown",
-  "circleopen": "circleopen",
-  "circleclose": "circleclose",
-  "rectcrop": "rectcrop",
-  "distance": "distance",
-  "fadeblack": "fadeblack",
-  "fadewhite": "fadewhite",
-  "smoothleft": "smoothleft",
-  "smoothright": "smoothright",
-  "smoothup": "smoothup",
-  "smoothdown": "smoothdown"
-};
+    };
